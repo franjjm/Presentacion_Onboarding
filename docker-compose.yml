@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: onboarding
+      POSTGRES_PASSWORD: onboarding
+      POSTGRES_DB: onboarding
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onboarding -d onboarding"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      APP_DATABASE_URL: postgresql://onboarding:onboarding@db:5432/onboarding
+      APP_WORKER_COUNT: "8"
+      APP_SLACK_WEBHOOK_URL: "${APP_SLACK_WEBHOOK_URL:-}"
+      # Sin API key => el paso email_confirmation cae al mock (código en el log).
+      APP_RESEND_API_KEY: "${APP_RESEND_API_KEY:-}"
+      APP_EMAIL_FROM: "${APP_EMAIL_FROM:-onboarding@resend.dev}"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  # UIs React (dashboard + flujo). nginx sirve el build y proxea a app:8000.
+  web:
+    build: ./frontend
+    depends_on:
+      - app
+    ports:
+      - "5173:80"
+
+  # Carga de demostración: lanza N onboardings de golpe contra la API.
+  # Perfil opcional: `docker compose --profile seed up seed`.
+  seed:
+    build: .
+    profiles: ["seed"]
+    environment:
+      SEED_API_URL: http://app:8000
+      SEED_COUNT: "200"
+    depends_on:
+      - app
+    command: ["python", "-m", "scripts.seed"]
+
+volumes:
+  pgdata:
