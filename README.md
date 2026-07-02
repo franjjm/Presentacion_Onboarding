@@ -58,7 +58,7 @@ sequenceDiagram
     W->>DB: claim (FOR UPDATE SKIP LOCKED)
     W->>W: ejecuta el paso (timeout, idempotente)
     W->>DB: cierra job + encola el siguiente
-    Note over W,DB: si falla, retry con backoff; al agotar intentos, dead-letter
+    Note over W,DB: si falla, retry con backoff. Al agotar intentos, dead-letter
 ```
 
 ## Decisiones de diseño (el "por qué")
